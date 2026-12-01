@@ -31,15 +31,17 @@ description: 把一個網頁（例如 Claude Artifact 範例）做成可安裝�
 
 圖示先畫成 SVG，再用 Playwright 截圖轉成 PNG（`setContent` 放 SVG → `screenshot({omitBackground:true})`）。
 
-`sw.js`：先用快取、背景再更新（cache-first + background refresh），第一行放版本號：
+`sw.js`：**有網路時先拿最新版（network-first），沒網路才用快取**，第一行放版本號：
 
 ```js
-const VERSION = 'v1';   // 每次改版都要 +1，已安裝的 app 才會更新
+const VERSION = 'v1';   // 每次改版都要 +1
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 // install: caches.open(VERSION).addAll(CORE) + skipWaiting
 // activate: 刪掉舊版快取 + clients.claim
-// fetch: 先回快取，同時去網路抓新的存進快取（包含 Google Fonts 的 opaque 回應）
+// fetch: 先 fetch，成功就存一份到快取並回傳；失敗（離線）才回快取，換頁請求找不到時回 index.html
 ```
+
+**不要用「先拿快取」（cache-first）**。這次就踩到這個坑：已安裝的 app 打開時一直顯示舊版面，使用者看到的永遠是上一版，修了也像沒修。
 
 在 `index.html` 註冊：`navigator.serviceWorker.register('sw.js')`。
 
@@ -76,7 +78,12 @@ window.addEventListener('appinstalled',()=>{box.hidden=false;btn.hidden=true;tip
 - 安裝條件：用 CDP 的 `Page.getInstallabilityErrors`，回傳要是空陣列。
 - 安裝按鈕：自己 dispatch 一個假的 `beforeinstallprompt`（帶 `prompt` 和 `userChoice`），確認按鈕會出現、按了會有反應。
 
-版面注意：主圖那格不要被另一欄撐高。寬螢幕用 `position:sticky; top:16px; height:clamp(360px, calc(100svh - 230px), 640px)` 配上 `align-items:start`，窄螢幕（≤760px）改回一般排列、固定高度。標題區每多一行東西，`calc` 裡的數字就要跟著調。
+版面注意：**裝成 app 之後，整個畫面要一頁放得下、不用捲**，尤其是結果（熱量、糖量）。這次的做法：
+- `html,body{height:100%}`，外層用 flex 直排，標題一行（說明文字和安裝按鈕放在標題旁邊）。
+- 寬視窗用 grid areas：左邊整欄是主圖，右邊依序是選項、結果、說明；`max-height:700px`，避免大螢幕右下留白。
+- 寬視窗的選項分組，標籤放在按鈕左邊（`grid-template-columns:4.2em 1fr`），每組省下一行高度。
+- 手機（≤760px）：主圖和結果並排在上面（主圖高度約 26svh），選項排在下面，隱藏說明文字。
+- 量測尺寸要包含 1912×1010（最大化的 app 視窗）、1280×650、1024×600、390×760、390×844，確認 `scrollHeight` 等於視窗高度。
 
 ## 步驟 5：放上 GitHub Pages
 
