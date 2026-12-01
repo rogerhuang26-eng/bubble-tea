@@ -1,0 +1,16 @@
+{
+  "name": "珍奶熱量計算",
+  "short_name": "珍奶熱量",
+  "description": "選飲品、容量、甜度和配料，估算一杯手搖飲的熱量與添加糖。",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4e2c9",
+  "theme_color": "#8a4b23",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

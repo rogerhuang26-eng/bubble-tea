@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>珍奶熱量計算</title>
+<meta name="description" content="選飲品、容量、甜度和配料，估算一杯手搖飲的熱量與添加糖。">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f4e2c9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d120b" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="珍奶熱量">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, playful but clear
+   IDEA a tea-shop order card: you pick size, sugar, toppings like at the counter
+   PICTURE a large drawn cup that fills with tea, sugar tint and pearls as you order
+   COLOUR milk-tea ground, roast brown ink, tapioca black pearls, pink accent for sugar
+   TYPE Huninn display + Noto Sans TC text
+   LAYOUT laptop: cup left, order + result right; phone: title, cup, order, result */
+:root{color-scheme:light dark;--bg:light-dark(#f4e2c9,#1d120b);--panel:light-dark(#fffaf3,#2a1b12);--ink:light-dark(#2b1608,#f5e6d3);--soft:light-dark(#7a5a42,#c8a98c);--brown:light-dark(#8a4b23,#d08a55);--tea:light-dark(#c98f5a,#b7794a);--pearl:light-dark(#2a1a12,#0d0805);--pink:light-dark(#e8457a,#ff7aa3);--line:light-dark(#e2c9a8,#4a3324);--cup:light-dark(#ffffff,#3a2a20)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font:400 clamp(34px,5vw,50px)/1.1 Huninn,"Noto Sans TC",sans-serif;letter-spacing:-.01em;margin:0 0 6px}
+.lead{color:var(--soft);margin:0 0 24px;max-width:60ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;align-items:stretch}
+.fig{position:relative;min-height:460px;background:var(--panel);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.order{display:flex;flex-direction:column;gap:18px}
+.group{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.group h2{font:500 15px/1.3 "Noto Sans TC",sans-serif;margin:0 0 10px;color:var(--soft)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{font:500 15px "Noto Sans TC",sans-serif;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;white-space:nowrap}
+.chips button:hover{border-color:var(--brown)}
+.chips button[aria-pressed=true]{background:var(--brown);border-color:var(--brown);color:var(--panel)}
+.chips button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.result{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 18px}
+.stat b{display:block;font:400 clamp(34px,4.4vw,46px)/1 Huninn,sans-serif;white-space:nowrap}
+.stat span{color:var(--soft);font-size:14px}
+.meter{height:12px;border-radius:6px;background:color-mix(in srgb,var(--line) 70%,transparent);margin-top:10px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--pink);transition:width .4s}
+.note{font-size:14px;color:var(--soft);margin:8px 0 0}
+.over b{color:var(--pink)}
+.reset{align-self:flex-start;font:500 14px "Noto Sans TC",sans-serif;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--soft);cursor:pointer}
+.about{border-top:1px solid var(--line)}
+.about .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.about h3{font:400 22px/1.2 Huninn,sans-serif;margin:0 0 6px}
+.about p{margin:0;color:var(--soft)}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.fig{min-height:360px}.about .cols{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.meter i{transition:none}}
+</style>
+</head>
+<body>
+
+<section class="band"><div class="wrap">
+  <h1>這杯珍奶，喝下多少？</h1>
+  <p class="lead">像在櫃台點飲料一樣選選看，杯子會跟著變，右邊算出熱量和糖量。</p>
+  <div class="grid">
+    <div class="fig" id="fig" role="img" aria-label="依點單畫出的飲料杯"></div>
+    <div class="order">
+      <div class="group"><h2>飲品</h2><div class="chips" id="g-tea"></div></div>
+      <div class="group"><h2>容量</h2><div class="chips" id="g-size"></div></div>
+      <div class="group"><h2>甜度</h2><div class="chips" id="g-sugar"></div></div>
+      <div class="group"><h2>配料（可複選）</h2><div class="chips" id="g-top"></div></div>
+      <div class="result">
+        <div class="stat"><b id="kcal">0</b><span>大卡 · 約 <span id="rice">0</span> 碗白飯</span></div>
+        <div class="stat" id="sugarStat"><b id="sugar">0 g</b><span>添加糖 · 每日建議上限 50 g</span><div class="meter"><i id="bar"></i></div></div>
+      </div>
+      <p class="note" id="msg"></p>
+      <button class="reset" id="reset" type="button">重新點一杯</button>
+    </div>
+  </div>
+</div></section>
+
+<section class="band about"><div class="wrap">
+  <p class="note">數字為一般手搖店的概略估計，僅供參考；糖量建議參考 WHO 與國健署每日添加糖不超過總熱量 10%（約 50 g）。</p>
+</div></section>
+
+<script>
+{
+const TEAS=[{id:'milk',n:'珍珠奶茶',k:250,c:'#c98f5a'},{id:'fresh',n:'鮮奶茶',k:300,c:'#d9a878'},{id:'black',n:'紅茶',k:10,c:'#9a4a1e'},{id:'green',n:'綠茶',k:5,c:'#b9b45a'}];
+const SIZES=[{id:'m',n:'中杯 500ml',r:500/700},{id:'l',n:'大杯 700ml',r:1}];
+const SUGARS=[{id:'s100',n:'全糖',r:1},{id:'s70',n:'少糖',r:.7},{id:'s50',n:'半糖',r:.5},{id:'s30',n:'微糖',r:.3},{id:'s0',n:'無糖',r:0}];
+const TOPS=[{id:'pearl',n:'珍珠',k:200,g:9},{id:'coco',n:'椰果',k:90,g:12},{id:'pudding',n:'布丁',k:150,g:14},{id:'grass',n:'仙草',k:40,g:3},{id:'taro',n:'芋圓',k:180,g:6}];
+const FULL_SUGAR=60;
+const DEF={tea:'milk',size:'l',sugar:'s50',tops:['pearl']};
+let st=JSON.parse(JSON.stringify(DEF));
+try{const s=JSON.parse(localStorage.getItem('order'));if(s&&s.tea&&Array.isArray(s.tops))st=s}catch(e){}
+
+const $=id=>document.getElementById(id);
+function chips(el,list,isOn,on){
+  el.innerHTML='';
+  list.forEach(x=>{const b=document.createElement('button');b.type='button';b.id='opt-'+x.id;b.textContent=x.n;b.setAttribute('aria-pressed',isOn(x));b.onclick=()=>{on(x);render()};el.appendChild(b)});
+}
+function calc(){
+  const t=TEAS.find(x=>x.id===st.tea),s=SIZES.find(x=>x.id===st.size),su=SUGARS.find(x=>x.id===st.sugar);
+  const tops=TOPS.filter(x=>st.tops.includes(x.id));
+  const sugarG=FULL_SUGAR*su.r*s.r+tops.reduce((a,x)=>a+x.g,0);
+  const kcal=t.k*s.r+FULL_SUGAR*su.r*s.r*4+tops.reduce((a,x)=>a+x.k*s.r,0);
+  return {t,s,su,tops,sugarG:Math.round(sugarG),kcal:Math.round(kcal/10)*10};
+}
+function render(){
+  chips($('g-tea'),TEAS,x=>x.id===st.tea,x=>st.tea=x.id);
+  chips($('g-size'),SIZES,x=>x.id===st.size,x=>st.size=x.id);
+  chips($('g-sugar'),SUGARS,x=>x.id===st.sugar,x=>st.sugar=x.id);
+  chips($('g-top'),TOPS,x=>st.tops.includes(x.id),x=>{st.tops=st.tops.includes(x.id)?st.tops.filter(y=>y!==x.id):[...st.tops,x.id]});
+  const r=calc();
+  $('kcal').textContent=r.kcal;
+  $('rice').textContent=(r.kcal/280).toFixed(1);
+  $('sugar').textContent=r.sugarG+' g';
+  $('bar').style.width=Math.min(100,r.sugarG/50*100)+'%';
+  $('sugarStat').classList.toggle('over',r.sugarG>=50);
+  $('msg').textContent=r.sugarG>=50?'這一杯就超過一整天的添加糖建議量了。':r.sugarG>=25?'大約是一天建議量的一半，今天其他甜食少一點。':'糖量不高，可以安心喝。';
+  try{localStorage.setItem('order',JSON.stringify(st))}catch(e){}
+  draw();
+}
+const fig=$('fig');
+function draw(){
+  const W=fig.clientWidth,H=fig.clientHeight,r=calc();
+  const cs=getComputedStyle(document.documentElement);
+  const cupH=Math.min(H*.78,W*1.25)*(r.s.id==='m'?.86:1),cupW=cupH*.62;
+  const cx=W/2,base=H*.9,top=base-cupH,inset=cupW*.12;
+  const L=(y)=>cx-cupW/2+inset*(y-top)/cupH,R=(y)=>cx+cupW/2-inset*(y-top)/cupH;
+  const fillTop=top+cupH*.1;
+  const tint=r.su.r;
+  let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+  let toppings='';const layerH=cupH*.16;let y0=base-6;
+  r.tops.forEach((tp,i)=>{
+    const yb=y0,ya=y0-layerH;
+    for(let k=0;k<26;k++){
+      const yy=ya+rnd()*(layerH-8)+4,xl=L(yy)+10,xr=R(yy)-10,xx=xl+rnd()*(xr-xl);
+      if(tp.id==='pearl')toppings+=`<circle cx="${xx}" cy="${yy}" r="${cupW*.045}" fill="var(--pearl)"/><circle cx="${xx-cupW*.015}" cy="${yy-cupW*.015}" r="${cupW*.012}" fill="#fff" opacity=".35"/>`;
+      else if(tp.id==='coco')toppings+=`<rect x="${xx-6}" y="${yy-6}" width="12" height="12" rx="2" fill="#f3f0e2" opacity=".85" transform="rotate(${rnd()*40} ${xx} ${yy})"/>`;
+      else if(tp.id==='grass')toppings+=`<rect x="${xx-8}" y="${yy-6}" width="16" height="12" rx="2" fill="#1b1410"/>`;
+      else if(tp.id==='taro')toppings+=`<circle cx="${xx}" cy="${yy}" r="${cupW*.04}" fill="${k%2?'#b58ad6':'#f0c36a'}"/>`;
+      else if(tp.id==='pudding'&&k<4)toppings+=`<rect x="${xx-cupW*.09}" y="${yy-cupW*.06}" width="${cupW*.18}" height="${cupW*.12}" rx="6" fill="#f2c14e"/><rect x="${xx-cupW*.09}" y="${yy-cupW*.06}" width="${cupW*.18}" height="${cupW*.03}" rx="3" fill="#8a4b23"/>`;
+    }
+    y0=ya;
+  });
+  const glass=`M${L(top)} ${top} L${R(top)} ${top} L${R(base)} ${base} L${L(base)} ${base}Z`;
+  const liquid=`M${L(fillTop)} ${fillTop} L${R(fillTop)} ${fillTop} L${R(base)} ${base} L${L(base)} ${base}Z`;
+  fig.innerHTML=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">
+    <defs><clipPath id="cl"><path d="${glass}"/></clipPath>
+    <linearGradient id="lq" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${r.t.c}"/><stop offset="1" stop-color="color-mix(in srgb, ${r.t.c} 70%, #3a1a08)"/></linearGradient></defs>
+    <ellipse cx="${cx}" cy="${base+8}" rx="${cupW*.55}" ry="10" fill="var(--line)"/>
+    <path d="${glass}" fill="var(--cup)" opacity=".7"/>
+    <g clip-path="url(#cl)">
+      <path d="${liquid}" fill="url(#lq)"/>
+      <rect x="0" y="${fillTop}" width="${W}" height="${cupH}" fill="var(--pink)" opacity="${tint*.18}"/>
+      ${toppings}
+      <rect x="${L(top)+6}" y="${top}" width="${cupW*.08}" height="${cupH}" fill="#fff" opacity=".25"/>
+    </g>
+    <path d="${glass}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/>
+    <rect x="${L(top)-8}" y="${top-12}" width="${R(top)-L(top)+16}" height="14" rx="5" fill="var(--brown)"/>
+    <rect x="${cx+cupW*.08}" y="${top-cupH*.32}" width="${cupW*.1}" height="${cupH*.95}" rx="5" fill="var(--pink)" transform="rotate(8 ${cx} ${top})"/>
+    <text x="${cx}" y="${top+cupH*.42}" text-anchor="middle" font-family="Huninn, sans-serif" font-size="18" fill="#fff" style="paint-order:stroke;stroke:rgba(0,0,0,.35);stroke-width:4px">${r.su.n} · ${r.s.n.slice(0,2)}</text>
+  </svg>`;
+}
+const ro=new ResizeObserver(draw);ro.observe(fig);
+$('reset').onclick=()=>{st=JSON.parse(JSON.stringify(DEF));render()};
+render();
+}
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+
+</body>
+</html>
