@@ -1,5 +1,5 @@
-// 離線快取：改版時把版本號 +1，使用者下次開啟就會拿到新版
-const VERSION = 'v3';
+// 離線功能：有網路時先拿最新版，沒網路才用快取。改版時把版本號 +1。
+const VERSION = 'v4';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -14,14 +14,14 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
-  e.respondWith(caches.match(e.request).then(hit => {
-    const net = fetch(e.request).then(res => {
+  e.respondWith(
+    fetch(e.request).then(res => {
       if (res && (res.ok || res.type === 'opaque')) {
         const copy = res.clone();
         caches.open(VERSION).then(c => c.put(e.request, copy));
       }
       return res;
-    }).catch(() => hit);
-    return hit || net;
-  }));
+    }).catch(() => caches.match(e.request, { ignoreSearch: true })
+      .then(hit => hit || (e.request.mode === 'navigate' ? caches.match('index.html') : undefined)))
+  );
 });
