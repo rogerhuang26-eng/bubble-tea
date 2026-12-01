@@ -1,5 +1,5 @@
 // 離線快取：改版時把版本號 +1，使用者下次開啟就會拿到新版
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
